@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로뎀카페 · 카운터</title>
+<link rel="stylesheet" href="style.css">
+<script>window.__resources = {};</script>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="vendor/dc-runtime.js"></script>
+<script src="vendor/ds-components.js"></script>
+<script src="menu.js"></script>
+<script src="api.js"></script>
+</head>
+<body>
+<!--
+  로뎀카페 — 카운터 화면 (비밀번호 → 주문 목록 · 영업 상태 · 자동출력 · 주문 수정)
+  화면 구조는 아래 <x-dc> 템플릿, 동작은 맨 아래 class Component 에 있습니다.
+  템플릿의 sc-camel-on-click="..." 은 onClick 과 같은 뜻입니다(디자인 런타임 표기).
+-->
+<x-dc>
+<div style="min-height:100vh;background:var(--surface-1);color:var(--ink);font-family:var(--font-body);">
+
+<sc-if value="{{ showPw }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;display:grid;place-items:center;background:var(--surface-2);padding:40px 20px;">
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(28px,4vw,48px);width:min(100%,420px);text-align:center;">
+<div style="font-family:var(--font-display);font-size:var(--title-card);color:var(--ink);">{{ pwTitle }}</div>
+<input type="password" value="{{ pwVal }}" sc-camel-on-input="{{ setPw }}" sc-camel-on-key-down="{{ pwKeyDown }}" placeholder="비밀번호" style="width:100%;margin-top:20px;height:64px;border:none;border-radius:var(--radius-card);background:var(--surface-4);box-shadow:var(--shadow-raised);text-align:center;font-family:var(--font-body);font-size:var(--num-price-sm);color:var(--ink);padding:0 18px;">
+<div style="margin-top:16px;display:grid;place-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="확인" sc-camel-on-click="{{ pwSubmit }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showCounter }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;background:var(--surface-2);">
+<div style="position:sticky;top:0;z-index:12;background:var(--white);box-shadow:var(--shadow-raised);padding:clamp(16px,2vw,26px) clamp(16px,3vw,40px);">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+<div>
+<div style="font-family:var(--font-display);font-size:var(--title-card);color:var(--ink);">로뎀카페 · 카운터</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:4px;">대기중인 주문 {{ pendingCount }}건</div>
+</div>
+<div style="flex:1 1 auto;display:flex;justify-content:center;">
+<button sc-camel-on-click="{{ toggleOpen }}" style="{{ openBtnStyle }}">
+<span style="{{ openDotStyle }}"></span>
+<span>{{ openLabel }}</span>
+</button>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ autoPrintLabel }}" selected="{{ autoPrint }}" sc-camel-on-click="{{ toggleAutoPrint }}" dc-props="{{ sBar }}" hint-size="140px,52px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="번호 초기화" sc-camel-on-click="{{ resetNumber }}" dc-props="{{ sBar }}" hint-size="130px,52px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="매출 화면" sc-camel-on-click="{{ goSales }}" dc-props="{{ sBar }}" hint-size="110px,52px"></x-import>
+</div>
+</div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--stroke-hair);font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);">
+<span>{{ opStateText }}</span>
+<sc-if value="{{ cafeManual }}" hint-placeholder-val="{{ false }}">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="지금 자동으로" sc-camel-on-click="{{ clearOverride }}" dc-props="{{ sAct }}" hint-size="130px,40px"></x-import>
+</sc-if>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+<sc-for list="{{ counterTabs }}" as="t" hint-placeholder-count="3">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ t.label }}" selected="{{ t.selected }}" sc-camel-on-click="{{ t.onClick }}" dc-props="{{ sBar }}" hint-size="110px,52px"></x-import>
+</sc-for>
+</div>
+</div>
+
+<div style="padding:clamp(16px,2vw,28px) clamp(16px,3vw,40px) 80px;">
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:clamp(12px,1.4vw,20px);">
+<sc-for list="{{ counterCards }}" as="o" hint-placeholder-count="3">
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(16px,1.8vw,24px);">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
+<div style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price);color:var(--ink);">{{ o.numberText }}</div>
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);">{{ o.time }}</div>
+</div>
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--coffee);margin-top:8px;">{{ o.bellText }}</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--terracotta);margin-top:4px;">{{ o.flagText }}</div>
+<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--stroke-hair);">
+<sc-for list="{{ o.lines }}" as="l" hint-placeholder-count="2">
+<div style="font-family:var(--font-body);font-size:var(--num-price-sm);color:var(--ink);line-height:1.7;">{{ l.text }}</div>
+</sc-for>
+</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;">
+<div style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ o.totalText }}</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="재출력" sc-camel-on-click="{{ o.onPrint }}" dc-props="{{ sAct }}" hint-size="88px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="수정" sc-camel-on-click="{{ o.onEdit }}" dc-props="{{ sAct }}" hint-size="80px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ o.statusLabel }}" selected="{{ o.isDone }}" sc-camel-on-click="{{ o.onToggle }}" dc-props="{{ sAct }}" hint-size="104px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="삭제" sc-camel-on-click="{{ o.onDelete }}" dc-props="{{ sAct }}" hint-size="80px,48px"></x-import>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ counterEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="text-align:center;padding:80px 20px;font-family:var(--font-display);font-size:var(--size-ui);color:var(--mocha);">해당하는 주문이 없어요</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showEdit }}" hint-placeholder-val="{{ false }}">
+<div sc-camel-on-click="{{ closeEditScrim }}" style="position:fixed;inset:0;z-index:50;background:var(--surface-scrim);display:grid;place-items:center;padding:20px;">
+<div sc-camel-on-click="{{ stop }}" class="nsb" style="width:min(640px,100%);max-height:90vh;overflow-y:auto;background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(20px,2.4vw,32px);">
+<div style="font-family:var(--font-display);font-size:var(--display-panel);color:var(--ink);">{{ edit.title }}</div>
+<div style="margin-top:14px;">
+<sc-for list="{{ edit.rows }}" as="r" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--stroke-hair);">
+<div style="flex:1;min-width:0;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--ink);">{{ r.label }}</div>
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);">{{ r.lineText }}</div>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.QuantityStepper" value="{{ r.qty }}" min="{{ 0 }}" sc-camel-on-change="{{ r.onQty }}" dc-props="{{ sStep }}" hint-size="124px,44px"></x-import>
+</div>
+</sc-for>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SummaryRow" label="합계" value="{{ edit.totalText }}" emphasis="{{ true }}" hint-size="100%,48px"></x-import>
+<div style="margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="auto,22px">ADD ITEM</x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="연하게로 담기" selected="{{ edit.light }}" sc-camel-on-click="{{ toggleEditLight }}" dc-props="{{ sAct }}" hint-size="150px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ edit.shotLabel }}" selected="{{ edit.shot }}" sc-camel-on-click="{{ toggleEditShot }}" dc-props="{{ sAct }}" hint-size="150px,44px"></x-import>
+</div>
+<div style="margin-top:12px;">
+<sc-for list="{{ edit.groups }}" as="g" hint-placeholder-count="3">
+<div style="margin-bottom:16px;">
+<div style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);">{{ g.cat }}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:8px;margin-top:8px;">
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+<div style="background:var(--white);border-radius:var(--radius-nav);box-shadow:var(--shadow-raised);padding:12px;">
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--ink);text-align:center;min-height:36px;">{{ i.name }}</div>
+<div style="display:flex;gap:6px;margin-top:8px;">
+<sc-for list="{{ i.adds }}" as="a" hint-placeholder-count="2">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ a.label }}" sc-camel-on-click="{{ a.onClick }}" dc-props="{{ sAdd }}" hint-size="64px,44px"></x-import>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ edit.saveLabel }}" sc-camel-on-click="{{ saveEdit }}" width="100%" hint-size="100%,77px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="취소" sc-camel-on-click="{{ closeEdit }}" dc-props="{{ sFull }}" hint-size="100%,56px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:960}}">
+class Component extends DCLogic {
+  R = window.RODEM;
+  API = window.RODEM_API;
+  KIND = "counter";
+
+  state = {
+    stage: "pw", pwVal: "", isOpen: true,
+    counterFilter: "pending", counterOrders: [], autoPrint: true, cafeManual: false, cafeUntil: 0,
+    edit: null, editShot: false, editLight: false, editSaving: false
+  };
+  demo = false;
+  printed = new Set();
+  printPrimed = false;
+
+  /* ---------- lifecycle ---------- */
+  componentDidMount(){
+    if (this.API.isAuthed(this.KIND)) this.enter();
+  }
+  componentWillUnmount(){
+    if (this.poll) clearInterval(this.poll);
+  }
+  enter(){
+    this.setState({ stage:"counter" });
+    this.loadOrders();
+    if (!this.poll) this.poll = setInterval(() => this.loadOrders(), 4000);
+  }
+  goSales = () => { location.href = "sales.html"; };
+
+  /* ---------- 주문 목록 ---------- */
+  loadOrders = async () => {
+    if (this.state.edit) return;
+    try {
+      const data = await this.API.getOrders();
+      const orders = (data.orders || []).slice().sort((a,b) => b.createdAt - a.createdAt);
+      if (!this.printPrimed){ orders.forEach(o => this.printed.add(o.id)); this.printPrimed = true; }
+      else if (this.state.autoPrint){
+        const todo = orders.filter(o => o.status === "pending" && !this.printed.has(o.id)).sort((a,b) => a.createdAt - b.createdAt);
+        for (const o of todo){ this.printed.add(o.id); await this.printReceipt(o, false); }
+      }
+      this.setState({ counterOrders: orders, isOpen: data.isOpen === true, cafeManual: data.manual === true, cafeUntil: data.until || 0 });
+    } catch(e){
+      this.demo = true;
+      if (!this.demoSeeded){
+        this.demoSeeded = true;
+        const now = Date.now();
+        this.setState({ counterOrders: [
+          { id:"d1", number:12, name:"3", bell:"3", status:"pending", createdAt: now - 120000, total:5000, cash:false, coupon:false,
+            items:[{ id:"americano", name:"아메리카노", temp:"ice", shot:false, price:2000, qty:2 }, { id:"croffle", name:"크로플", price:1500, qty:1, shot:false }] },
+          { id:"d2", number:11, name:"7", bell:"7", status:"done", createdAt: now - 900000, completedAt: now - 700000, total:3000, cash:true, coupon:false,
+            items:[{ id:"vanilla", name:"바닐라라떼", temp:"hot", shot:false, price:2500, qty:1 }, { id:"egg", name:"구운 달걀(2개입)", price:1000, qty:1, shot:false }] }
+        ], isOpen:true, cafeManual:false });
+      }
+    }
+  };
+  /* 자동출력: 빌지만(ticket) · 재출력: 빌지+영수증(both) */
+  printReceipt = async (order, manual) => {
+    try {
+      await this.API.printOrder(order, manual ? "both" : "ticket");
+    } catch(err){
+      if (manual) alert("출력 실패: 노트북에서 프린트 서버(start.bat)가 켜져 있는지 확인해주세요.");
+    }
+  };
+  toggleStatus = (order) => async () => {
+    const newStatus = order.status === "pending" ? "done" : "pending";
+    try {
+      await this.API.updateOrder(order.id, { status: newStatus });
+    } catch(e){
+      const list = this.state.counterOrders.map(o => o.id === order.id ? Object.assign({}, o, { status:newStatus, completedAt: Date.now() }) : o);
+      this.setState({ counterOrders: list });
+      return;
+    }
+    this.loadOrders();
+  };
+  deleteOrder = (order) => async () => {
+    const extra = order.status === "done" ? "\n(이미 완료 처리된 주문이라 매출 기록에는 그대로 남습니다)" : "";
+    if (!confirm(order.number + "번 주문을 목록에서 지울까요?" + extra)) return;
+    try {
+      await this.API.deleteOrder(order.id);
+    } catch(e){
+      this.setState({ counterOrders: this.state.counterOrders.filter(o => o.id !== order.id) });
+      return;
+    }
+    this.loadOrders();
+  };
+  toggleAutoPrint = () => this.setState({ autoPrint: !this.state.autoPrint });
+  setCounterFilter = (f) => () => this.setState({ counterFilter: f });
+
+  /* ---------- 영업 상태 ---------- */
+  toggleOpen = async () => {
+    const willOpen = !this.state.isOpen;
+    const back = this.state.cafeUntil ? this.R.timeStr(this.state.cafeUntil) : "다음 운영시간";
+    const msg = (willOpen ? "지금 바로 오픈할까요?\n(" : "지금 바로 마감할까요?\n(") + back + "까지 유지되고 이후 자동 운영으로 돌아갑니다)";
+    if (!confirm(msg)) return;
+    try {
+      await this.API.setOpen(willOpen);
+      this.loadOrders();
+    } catch(e){ this.setState({ isOpen: willOpen, cafeManual: true }); }
+  };
+  clearOverride = async () => {
+    if (!confirm("수동 설정을 풀고 운영시간대로 자동 운영할까요?")) return;
+    try {
+      await this.API.clearOverride();
+      this.loadOrders();
+    } catch(e){ this.setState({ cafeManual:false }); }
+  };
+  resetNumber = async () => {
+    if (!confirm("주문번호를 1번부터 다시 시작할까요? (진행 중인 주문 목록은 그대로예요)")) return;
+    try {
+      await this.API.resetNumber();
+      alert("다음 주문부터 1번으로 시작해요.");
+    } catch(e){ alert("초기화 실패. 다시 시도해주세요."); }
+  };
+
+  /* ---------- 주문 수정 창 ---------- */
+  openEdit(order, date){
+    this.setState({ edit: { date: date || order.saleDate || null, order: JSON.parse(JSON.stringify(order)) }, editShot:false, editLight:false, editSaving:false });
+  }
+  closeEdit = () => this.setState({ edit:null });
+  closeEditScrim = (e) => { if (e.target === e.currentTarget) this.setState({ edit:null }); };
+  stop = (e) => e.stopPropagation();
+  toggleEditShot = () => this.setState({ editShot: !this.state.editShot });
+  toggleEditLight = () => this.setState({ editLight: !this.state.editLight });
+  editQty = (idx) => (v) => {
+    const edit = JSON.parse(JSON.stringify(this.state.edit));
+    if (v <= 0) edit.order.items.splice(idx, 1);
+    else edit.order.items[idx].qty = v;
+    this.setState({ edit });
+  };
+  editAdd = (id, temp) => () => {
+    const edit = JSON.parse(JSON.stringify(this.state.edit));
+    this.R.addItemTo(edit.order.items, id, temp, this.state.editShot, this.state.editLight);
+    this.setState({ edit });
+  };
+  editVals(){
+    const R = this.R, s = this.state;
+    if (!s.edit) return null;
+    const its = s.edit.order.items || [];
+    return {
+      title: s.edit.order.number + "번 주문 수정",
+      rows: its.map((it, i) => ({ label: R.labelOf(it), lineText: R.won((it.price||0) * (it.qty||1)), qty: it.qty || 1, onQty: this.editQty(i) })),
+      totalText: R.won(R.orderTotal(its)),
+      shot: s.editShot, shotLabel: "샷 추가로 담기", light: s.editLight,
+      saveLabel: s.editSaving ? "저장 중..." : "저장",
+      groups: R.editGroups(this.editAdd)
+    };
+  }
+
+  /* ---------- 비밀번호 ---------- */
+  setPw = (e) => this.setState({ pwVal: e.target.value });
+  pwKeyDown = (e) => { if (e.key === "Enter") this.pwSubmit(); };
+  pwSubmit = () => {
+    if (!this.API.login(this.KIND, this.state.pwVal)){ alert("비밀번호가 틀렸어요"); return; }
+    this.setState({ pwVal:"" });
+    this.enter();
+  };
+  saveEdit = async () => {
+    const edit = this.state.edit;
+    const items = edit.order.items || [];
+    if (!items.length){ alert("메뉴가 최소 1개는 있어야 해요. 주문을 없애려면 삭제 버튼을 사용하세요."); return; }
+    const total = this.R.orderTotal(items);
+    this.setState({ editSaving:true });
+    try {
+      await this.API.updateOrder(edit.order.id, { items, total });
+      this.setState({ edit:null, editSaving:false });
+      this.loadOrders();
+    } catch(e){
+      const list = this.state.counterOrders.map(o => o.id === edit.order.id ? Object.assign({}, o, { items, total }) : o);
+      this.setState({ counterOrders: list, edit:null, editSaving:false });
+    }
+  };
+
+  /* ---------- render values ---------- */
+  renderVals(){
+    const R = this.R;
+    const s = this.state;
+    const filtered = s.counterOrders.filter(o => s.counterFilter === "all" ? true : o.status === s.counterFilter);
+    const counterCards = filtered.map(o => ({
+      numberText: o.number + "번", time: R.timeStr(o.createdAt),
+      bellText: "진동벨 " + (o.bell || o.name) + "번",
+      flagText: [o.cash ? "현금결제 예정" : "", o.coupon ? "쿠폰 사용 예정" : ""].filter(Boolean).join(" · "),
+      lines: (o.items || []).map(it => ({ text: R.lineText(it) })),
+      totalText: R.won(o.total), isDone: o.status === "done", statusLabel: o.status === "pending" ? "완료 처리" : "대기로",
+      onToggle: this.toggleStatus(o), onDelete: this.deleteOrder(o), onPrint: () => this.printReceipt(o, true),
+      onEdit: () => this.openEdit(o)
+    }));
+    const edit = this.editVals();
+    const chip = R.chip;
+
+    return {
+      sBar: chip({ height: 52, padding: "0 20px" }),
+      sAct: chip({ height: 48, padding: "0 16px" }),
+      sAdd: chip({ flex: "1 1 0", height: 46, padding: "0 6px" }),
+      sFull: chip({ width: "100%", flex: "0 0 auto", height: 56 }),
+      sStep: { style: { width: 124, minWidth: 0, height: 44 } },
+      showCounter: s.stage === "counter", showPw: s.stage === "pw",
+      pwTitle: "관리자 비밀번호", pwVal: s.pwVal,
+      setPw: this.setPw, pwKeyDown: this.pwKeyDown, pwSubmit: this.pwSubmit,
+      pendingCount: s.counterOrders.filter(x => x.status === "pending").length,
+      isOpen: s.isOpen, openLabel: s.isOpen ? "영업중" : "마감",
+      openBtnStyle: {
+        display: "inline-flex", alignItems: "center", gap: 10, height: 56, padding: "0 28px", border: "none", cursor: "pointer",
+        borderRadius: "var(--radius-pill)", fontFamily: "var(--font-display)", fontSize: "var(--size-ui)", lineHeight: 1,
+        color: "var(--white)", background: s.isOpen ? "#1E7A45" : "#1C161E",
+        boxShadow: "var(--shadow-raised)", transition: "background var(--dur) var(--ease)"
+      },
+      openDotStyle: { width: 12, height: 12, borderRadius: "50%", background: "var(--white)", opacity: s.isOpen ? 1 : 0.45 }, toggleOpen: this.toggleOpen,
+      autoPrint: s.autoPrint, autoPrintLabel: "자동출력 " + (s.autoPrint ? "ON" : "OFF"), toggleAutoPrint: this.toggleAutoPrint,
+      resetNumber: this.resetNumber, goSales: this.goSales,
+      cafeManual: s.cafeManual, clearOverride: this.clearOverride,
+      opStateText: s.cafeManual ? ("수동 설정 중 · " + R.timeStr(s.cafeUntil) + "에 자동으로 돌아갑니다") : "자동 운영 중 · 일요일 09:30~10:35, 13:00~13:40",
+      counterTabs: [["pending","대기중"],["done","완료"],["all","전체"]].map(t => ({ label: t[1], selected: s.counterFilter === t[0], onClick: this.setCounterFilter(t[0]) })),
+      counterCards, counterEmpty: counterCards.length === 0,
+      showEdit: !!s.edit, edit, closeEdit: this.closeEdit, closeEditScrim: this.closeEditScrim, stop: this.stop,
+      toggleEditShot: this.toggleEditShot, toggleEditLight: this.toggleEditLight, saveEdit: this.saveEdit
+    };
+  }
+}
+</script>
+</body>
+</html>

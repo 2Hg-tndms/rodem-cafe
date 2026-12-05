@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로뎀카페 키오스크</title>
+<script>
+  /* 예전 주소(/#counter, /#sales) 호환 */
+  (function(){ var h = location.hash; if (h === "#counter") location.replace("counter.html"); else if (h === "#sales") location.replace("sales.html"); })();
+  window.addEventListener("hashchange", function(){ var h = location.hash; if (h === "#counter") location.href = "counter.html"; else if (h === "#sales") location.href = "sales.html"; });
+</script>
+<link rel="preload" href="fonts/Jua.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Rosarivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>window.__resources = {};</script>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="vendor/dc-runtime.js"></script>
+<script src="vendor/ds-components.js"></script>
+<script src="menu.js"></script>
+<script src="api.js"></script>
+</head>
+<body>
+<!--
+  로뎀카페 — 손님 주문 화면 (메뉴 → 옵션 → 결제 → 접수 완료 / 마감 안내). 로고 5번 탭 → counter.html
+  화면 구조는 아래 <x-dc> 템플릿, 동작은 맨 아래 class Component 에 있습니다.
+  템플릿의 sc-camel-on-click="..." 은 onClick 과 같은 뜻입니다(디자인 런타임 표기).
+-->
+<x-dc>
+<div style="min-height:100vh;background:var(--surface-1);color:var(--ink);font-family:var(--font-body);">
+
+<sc-if value="{{ showMenu }}" hint-placeholder-val="{{ true }}">
+<div style="{{ menuShellStyle }}">
+<div style="flex:1 1 520px;min-width:0;">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;">
+<div sc-camel-on-click="{{ brandTap }}" style="cursor:pointer;user-select:none;">
+<div style="font-family:var(--font-display);font-size:clamp(34px,4.4vw,70px);line-height:1.1;color:var(--ink);">로뎀카페</div>
+<div style="font-family:var(--font-display);font-size:var(--size-ui);letter-spacing:5px;color:var(--mocha);margin-top:6px;">RODEM CAFE · KIOSK</div>
+</div>
+</div>
+
+<div class="nsb" style="display:flex;gap:10px;overflow-x:auto;margin-top:clamp(18px,2.4vw,34px);padding-bottom:6px;align-items:flex-end;">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+<sc-if value="{{ t.selected }}" hint-placeholder-val="{{ false }}">
+<div sc-camel-on-click="{{ t.onClick }}" style="flex:none;width:159px;height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding-bottom:6px;cursor:pointer;user-select:none;border-radius:var(--radius-nav);background:var(--beige);box-shadow:var(--border-frame);font-family:var(--font-display);font-size:var(--size-ui);line-height:var(--lh-tight);color:var(--text-nav);">
+<svg width="80" height="86" sc-camel-view-box="30 4 76 82" fill="none" stroke="var(--coffee)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M43 33Q34 21 46 15Q52 5 64 9Q76 3 84 13Q95 19 88 31Q95 43 81 45Q68 51 56 45Q42 45 43 33Z"></path>
+<path d="M64 25V70"></path>
+<path d="M64 39 72 31M64 46 56 38"></path>
+<path d="M33 55C37 82 91 82 95 55"></path>
+<path d="M91 68C103 68 103 55 93.5 56"></path>
+</svg>
+<span>{{ t.label }}</span>
+</div>
+</sc-if>
+<sc-if value="{{ t.idle }}" hint-placeholder-val="{{ true }}">
+<div sc-camel-on-click="{{ t.onClick }}" style="flex:none;width:159px;height:105px;display:grid;place-items:center;cursor:pointer;user-select:none;font-family:var(--font-display);font-size:var(--size-ui);line-height:var(--lh-tight);color:var(--text-nav-inactive);">{{ t.label }}</div>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:clamp(12px,1.4vw,20px);margin-top:clamp(16px,2vw,28px);">
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="6">
+<div sc-camel-on-click="{{ it.open }}" style="display:flex;align-items:center;gap:14px;background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:16px 20px 16px 16px;cursor:pointer;">
+<div style="width:96px;height:96px;flex:none;border-radius:var(--radius-nav);background:var(--beige);overflow:hidden;"><div style="{{ it.thumbStyle }}"></div></div>
+<div style="flex:1;min-width:0;">
+<div style="font-family:'Jua',var(--font-display);font-size:clamp(20px,1.6vw,27px);line-height:1.3;text-wrap:pretty;color:var(--ink);">{{ it.name }}</div>
+<div style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ it.en }}</div>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;">
+<sc-for list="{{ it.prices }}" as="p" hint-placeholder-count="2">
+<div style="display:flex;align-items:baseline;gap:8px;">
+<span style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);">{{ p.tag }}</span>
+<span style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ p.val }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{ cartPanelStyle }}">
+<div style="padding:24px 26px 0;">
+<div style="font-family:var(--font-display);font-size:var(--display-panel);color:var(--ink);">담은 메뉴</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:6px;">{{ cartCountText }}</div>
+<sc-if value="{{ cartScrollHint }}" hint-placeholder-val="{{ false }}">
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--terracotta);margin-top:4px;">옆으로 밀어서 전체 확인</div>
+</sc-if>
+</div>
+<div class="{{ cartListClass }}" style="{{ cartListStyle }}">
+<sc-for list="{{ cartRows }}" as="c" hint-placeholder-count="2">
+<div style="{{ cartRowStyle }}">
+<div style="width:72px;height:72px;flex:none;border-radius:var(--radius-chip);background:var(--beige);overflow:hidden;"><div style="{{ c.thumbStyle }}"></div></div>
+<div style="flex:1;min-width:0;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);line-height:var(--lh-tight);color:var(--ink);">{{ c.name }}</div>
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);margin-top:4px;">{{ c.meta }}</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.QuantityStepper" value="{{ c.qty }}" min="{{ 0 }}" sc-camel-on-change="{{ c.onQty }}" dc-props="{{ sStep }}" hint-size="124px,44px"></x-import>
+<span style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);white-space:nowrap;color:var(--ink);">{{ c.lineText }}</span>
+</div>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{ cartEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;text-align:center;padding:40px 10px;font-family:var(--font-display);font-size:var(--size-ui);line-height:1.6;color:var(--mocha);">{{ cartEmptyText }}</div>
+</sc-if>
+</div>
+<div style="{{ cartFootStyle }}">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SummaryRow" label="합계" value="{{ totalText }}" emphasis="{{ true }}" divider="{{ false }}" dc-props="{{ sSummary }}" hint-size="100%,48px"></x-import>
+<div style="{{ cartCtaStyle }}">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="주문하기" sc-camel-on-click="{{ goCheckout }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showDetail }}" hint-placeholder-val="{{ false }}">
+<div sc-camel-on-click="{{ detailScrimClick }}" style="position:fixed;inset:0;z-index:45;background:var(--surface-scrim);display:grid;place-items:center;padding:clamp(12px,2vw,32px);">
+<div sc-camel-on-click="{{ stop }}" class="nsb" style="width:min(1100px,100%);max-height:94vh;overflow-y:auto;background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(20px,2.6vw,40px);animation:drawerIn .18s var(--ease);">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.BackToMenu" label="메뉴판으로" sc-camel-on-click="{{ backToMenu }}" dc-props="{{ sBack }}" hint-size="240px,48px"></x-import>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(20px,3vw,48px);align-items:center;margin-top:clamp(12px,1.6vw,24px);">
+<div style="display:grid;place-items:center;">
+<div style="position:relative;width:min(72vw,42vh,380px);height:min(72vw,42vh,380px);min-height:0;flex:none;border-radius:var(--radius-round);background:var(--beige);">
+<div style="{{ detail.heroStyle }}"></div>
+</div>
+</div>
+<div style="max-width:560px;">
+<div style="font-family:'Jua',var(--font-display);font-size:clamp(34px,4vw,var(--display-hero));line-height:1.2;color:var(--ink);">{{ detail.name }}</div>
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--mocha);margin-top:8px;">{{ detail.en }}</div>
+<div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;margin-top:clamp(18px,2.4vw,34px);">
+<div style="font-family:var(--font-body);font-weight:600;font-size:clamp(38px,4.4vw,var(--num-jumbo));line-height:var(--lh-num);color:var(--ink);">{{ detail.unitText }}</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.QuantityStepper" value="{{ detail.qty }}" sc-camel-on-change="{{ setQty }}" hint-size="152px,54px"></x-import>
+</div>
+<sc-if value="{{ detail.hasTemp }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top:clamp(20px,2.6vw,36px);">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="100%,22px">TEMPERATURE</x-import>
+<div style="display:flex;gap:16px;margin-top:12px;align-items:flex-start;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SizeOption" label="HOT" selected="{{ detail.isHot }}" sc-camel-on-click="{{ pickHot }}" hint-size="113px,113px"></x-import>
+<div style="position:relative;width:113px;height:113px;flex:none;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SizeOption" label="ICE" selected="{{ detail.isIce }}" sc-camel-on-click="{{ pickIce }}" dc-props="{{ sIce }}" hint-size="113px,113px"></x-import>
+<span style="position:absolute;left:0;right:0;bottom:13px;text-align:center;pointer-events:none;font-family:var(--font-body);font-weight:600;font-size:13px;line-height:1;color:var(--terracotta);">{{ detail.iceExtraText }}</span>
+</div>
+</div>
+</div>
+</sc-if>
+<div style="margin-top:clamp(20px,2.6vw,32px);">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="100%,22px">EXTRA</x-import>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;">
+<sc-if value="{{ detail.canShot }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:10px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ detail.shotLabel }}" selected="{{ detail.shot }}" sc-camel-on-click="{{ toggleShot }}" hint-size="180px,40px"></x-import>
+<sc-if value="{{ detail.shot }}" hint-placeholder-val="{{ false }}">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.QuantityStepper" value="{{ detail.shots }}" min="{{ 1 }}" max="{{ 5 }}" sc-camel-on-change="{{ setShots }}" dc-props="{{ sStep }}" hint-size="124px,44px"></x-import>
+</sc-if>
+</div>
+</sc-if>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="연하게" selected="{{ detail.light }}" sc-camel-on-click="{{ toggleLight }}" hint-size="120px,40px"></x-import>
+</div>
+</div>
+<div style="margin-top:clamp(26px,3vw,44px);">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ detail.addLabel }}" sc-camel-on-click="{{ addToCart }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showCheckout }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;background:var(--surface-2);padding:clamp(20px,3vw,40px) clamp(16px,3vw,44px) 60px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.BackToMenu" label="담은 메뉴로" sc-camel-on-click="{{ backToCart }}" dc-props="{{ sBack }}" hint-size="240px,48px"></x-import>
+<div style="{{ checkoutShellStyle }}">
+
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(20px,2.4vw,40px);">
+<div style="font-family:var(--font-display);font-size:var(--display-panel);color:var(--ink);">진동벨 번호</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:10px;">번호를 눌러 선택해주세요</div>
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px;">
+<sc-for list="{{ bellKeys }}" as="b" hint-placeholder-count="10">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ b.label }}" selected="{{ b.selected }}" sc-camel-on-click="{{ b.onClick }}" dc-props="{{ sBell }}" hint-size="100%,64px"></x-import>
+</sc-for>
+</div>
+<div style="margin-top:28px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="100%,22px">PAYMENT</x-import>
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="현금으로 결제" selected="{{ cash }}" sc-camel-on-click="{{ toggleCash }}" dc-props="{{ sPay }}" hint-size="180px,52px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="쿠폰 사용" selected="{{ coupon }}" sc-camel-on-click="{{ toggleCoupon }}" dc-props="{{ sPay }}" hint-size="150px,52px"></x-import>
+</div>
+</div>
+<div style="margin-top:28px;background:var(--surface-2);border-radius:var(--radius-nav);padding:clamp(16px,2vw,28px);text-align:center;">
+<div role="img" aria-label="카카오페이 QR" style="{{ qrStyle }}"></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--white);border-radius:var(--radius-chip);padding:14px 18px;margin-top:14px;text-align:left;">
+<div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);">{{ account.bank }}</div>
+<div style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ account.number }}</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);">예금주 {{ account.holder }}</div>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ copyLabel }}" sc-camel-on-click="{{ copyAccount }}" dc-props="{{ sCopy }}" hint-size="90px,40px"></x-import>
+</div>
+</div>
+</div>
+
+<div style="background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);overflow:hidden;">
+<div style="padding:clamp(20px,2.4vw,36px);">
+<div style="font-family:var(--font-display);font-size:var(--display-panel);color:var(--ink);">주문 내역</div>
+<div style="margin-top:16px;">
+<sc-for list="{{ cartRows }}" as="c" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:18px;padding:14px 0;border-top:1px solid var(--stroke-hair);">
+<div style="width:80px;height:80px;flex:none;border-radius:var(--radius-chip);background:var(--beige);overflow:hidden;"><div style="{{ c.thumbStyle }}"></div></div>
+<div style="flex:1;min-width:0;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--ink);">{{ c.name }}</div>
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);margin-top:4px;">{{ c.meta }}</div>
+</div>
+<div style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ c.lineText }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="background:var(--surface-3);padding:clamp(20px,2.4vw,36px);">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SummaryRow" label="합계" value="{{ totalText }}" emphasis="{{ true }}" divider="{{ false }}" hint-size="100%,48px"></x-import>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin:6px 0 18px;">위 금액을 카카오페이 계좌로 보내주세요</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ submitLabel }}" sc-camel-on-click="{{ submitOrder }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showDone }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;display:grid;place-items:center;background:var(--surface-2);padding:40px 20px;">
+<div style="text-align:center;max-width:620px;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);letter-spacing:5px;color:var(--mocha);">ORDER RECEIVED</div>
+<div style="font-family:var(--font-display);font-size:clamp(32px,4.4vw,var(--display-hero));line-height:1.25;color:var(--ink);margin-top:14px;">주문이 접수됐어요</div>
+<div style="font-family:var(--font-display);font-size:clamp(22px,2.4vw,32px);color:var(--coffee);margin-top:36px;">진동벨 번호</div>
+<div style="display:inline-grid;place-items:center;width:min(74vw,260px);aspect-ratio:1;border-radius:var(--radius-round);background:var(--beige);box-shadow:var(--shadow-raised);margin-top:14px;">
+<span style="font-family:var(--font-body);font-weight:600;font-size:clamp(64px,10vw,120px);color:var(--ink);">{{ done.bell }}</span>
+</div>
+<div style="font-family:var(--font-body);font-size:var(--num-price-sm);color:var(--ink);margin-top:24px;">주문번호 {{ done.number }} · {{ done.totalText }}</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:10px;">진동벨을 가지고 자리에서 기다려주세요</div>
+<div style="margin-top:36px;display:grid;place-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="새 주문하기" sc-camel-on-click="{{ resetToMenu }}" hint-size="272px,77px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showClosed }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;display:grid;place-items:center;background:var(--surface-2);padding:40px 20px;">
+<div style="text-align:center;max-width:680px;">
+<div sc-camel-on-click="{{ brandTap }}" style="cursor:pointer;user-select:none;font-family:var(--font-display);font-size:clamp(30px,4vw,56px);color:var(--ink);">로뎀카페</div>
+<div style="font-family:var(--font-display);font-size:var(--size-ui);letter-spacing:5px;color:var(--mocha);margin-top:8px;">CLOSED</div>
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(28px,4vw,56px);margin-top:32px;">
+<div style="font-family:var(--font-display);font-size:var(--title-card);color:var(--ink);">잠시 운영을 쉬고 있어요</div>
+<div style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);margin-top:28px;">OPENING HOURS</div>
+<div style="font-family:var(--font-body);font-weight:600;font-size:clamp(28px,3.6vw,48px);line-height:1.5;color:var(--ink);margin-top:10px;">09:30 ~ 10:35<br>13:00 ~ 13:40</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:22px;">말씀시간에는 카페 운영을 하지 않습니다</div>
+</div>
+<div style="margin-top:28px;display:grid;place-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="새로고침" sc-camel-on-click="{{ checkOpen }}" dc-props="{{ sRefresh }}" hint-size="160px,56px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:960}}">
+class Component extends DCLogic {
+  R = window.RODEM;
+  API = window.RODEM_API;
+
+  state = {
+    portrait: typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(orientation: portrait)").matches : false,
+    stage: "menu", activeCat: "COFFEE", detail: null, cart: [],
+    bellNo: "", cash: false, coupon: false, submitting: false, lastOrder: null,
+    isOpen: true, copyLabel: "복사"
+  };
+  demo = false;
+  demoNum = 0;
+  logoClicks = 0;
+
+  /* ---------- helpers ---------- */
+  cartCount(){ return this.state.cart.reduce((s,c) => s + c.qty, 0); }
+  cartTotal(){ return this.state.cart.reduce((s,c) => s + c.qty * c.price, 0); }
+
+  /* ---------- lifecycle ---------- */
+  componentDidMount(){
+    if (window.matchMedia){
+      this.mq = window.matchMedia("(orientation: portrait)");
+      this.onMq = (e) => this.setState({ portrait: e.matches });
+      this.mq.addEventListener ? this.mq.addEventListener("change", this.onMq) : this.mq.addListener(this.onMq);
+    }
+    this.checkOpen();
+  }
+  componentWillUnmount(){
+    if (this.mq && this.onMq) this.mq.removeEventListener ? this.mq.removeEventListener("change", this.onMq) : this.mq.removeListener(this.onMq);
+    if (this.watch) clearInterval(this.watch);
+    if (this.doneTimer) clearTimeout(this.doneTimer);
+  }
+  /* 로고 5번 탭 → 카운터 화면 */
+  brandTap = () => {
+    this.logoClicks++;
+    clearTimeout(this.tapTimer);
+    this.tapTimer = setTimeout(() => { this.logoClicks = 0; }, 1500);
+    if (this.logoClicks >= 5){
+      this.logoClicks = 0;
+      location.href = "counter.html";
+    }
+  };
+
+  /* ---------- open state ---------- */
+  checkOpen = async () => {
+    let isOpen = false;
+    try {
+      const data = await this.API.getOrders();
+      isOpen = data.isOpen === true;
+    } catch(e){ this.demo = true; isOpen = true; }
+    this.setState({ isOpen, stage: isOpen ? "menu" : "closed" });
+    if (!this.watch && !this.demo) this.watch = setInterval(() => this.watchOpen(), 5000);
+  };
+  async watchOpen(){
+    try {
+      const data = await this.API.getOrders();
+      const isOpen = data.isOpen === true;
+      if (isOpen === this.state.isOpen) return;
+      this.setState({ isOpen, stage: isOpen ? "menu" : "closed" });
+    } catch(e){}
+  }
+
+  /* ---------- customer flow ---------- */
+  pickCat = (cat) => () => this.setState({ activeCat: cat });
+  openDetail = (it) => () => this.setState({
+    detail: { id: it.id, cat: it.cat, temp: (it.hot && it.ice) ? null : (it.hot ? "hot" : (it.ice ? "ice" : null)), shot: false, shots: 1, light: false, qty: 1 }
+  });
+  backToMenu = () => this.setState({ detail:null });
+  detailScrimClick = (e) => { if (e.target === e.currentTarget) this.setState({ detail:null }); };
+  pickHot = () => this.setState({ detail: Object.assign({}, this.state.detail, { temp:"hot" }) });
+  pickIce = () => this.setState({ detail: Object.assign({}, this.state.detail, { temp:"ice" }) });
+  toggleShot = () => this.setState({ detail: Object.assign({}, this.state.detail, { shot: !this.state.detail.shot, shots: 1 }) });
+  setShots = (v) => this.setState({ detail: Object.assign({}, this.state.detail, { shots: Math.max(1, Math.min(5, v)) }) });
+  toggleLight = () => this.setState({ detail: Object.assign({}, this.state.detail, { light: !this.state.detail.light }) });
+  setQty = (v) => this.setState({ detail: Object.assign({}, this.state.detail, { qty: Math.max(1, v) }) });
+  addToCart = () => {
+    const R = this.R;
+    const d = this.state.detail;
+    const it = R.itemById(d.id);
+    if (it.hot && it.ice && !d.temp){ alert("온도를 선택해주세요"); return; }
+    const shots = (R.SHOT_CATS.includes(d.cat) && d.shot) ? (d.shots || 1) : 0;
+    const shot = shots > 0;
+    const price = R.priceOf(it, d.temp, shots);
+    const light = !!d.light;
+    const key = it.id + "-" + (d.temp || "single") + (shot ? "-shot" + shots : "") + (light ? "-light" : "");
+    const cart = this.state.cart.slice();
+    const ex = cart.find(c => c.key === key);
+    if (ex) ex.qty += d.qty;
+    else cart.push({ key, id: it.id, name: it.name, en: it.en, temp: d.temp, shot, shots, light, price, qty: d.qty });
+    this.setState({ cart, stage:"menu", detail:null });
+  };
+  stop = (e) => e.stopPropagation();
+  setCartQty = (key) => (v) => {
+    let cart = this.state.cart.slice();
+    const c = cart.find(x => x.key === key);
+    if (!c) return;
+    if (v <= 0) cart = cart.filter(x => x.key !== key);
+    else c.qty = v;
+    this.setState({ cart });
+  };
+  goCheckout = () => { if (this.state.cart.length) this.setState({ stage:"checkout" }); };
+  backToCart = () => this.setState({ stage:"menu" });
+  pickBell = (n) => () => this.setState({ bellNo: this.state.bellNo === String(n) ? "" : String(n) });
+  toggleCash = () => this.setState({ cash: !this.state.cash });
+  toggleCoupon = () => this.setState({ coupon: !this.state.coupon });
+  copyAccount = () => {
+    try { navigator.clipboard.writeText(this.R.ACCOUNT.number.replace(/-/g,"")); } catch(e){}
+    this.setState({ copyLabel:"복사됨" });
+    setTimeout(() => this.setState({ copyLabel:"복사" }), 1500);
+  };
+  resetToMenu = () => {
+    if (this.doneTimer) clearTimeout(this.doneTimer);
+    this.setState({ cart:[], bellNo:"", cash:false, coupon:false, lastOrder:null, stage:"menu", detail:null });
+  };
+  submitOrder = async () => {
+    const max = this.R.BELL_MAX;
+    const n = parseInt(this.state.bellNo, 10);
+    if (!this.state.bellNo || isNaN(n) || n < 1 || n > max){ alert("진동벨 번호(1~" + max + ")를 선택해주세요"); return; }
+    if (this.state.submitting) return;
+    this.setState({ submitting:true });
+    const payload = {
+      name: this.state.bellNo, bell: this.state.bellNo,
+      items: this.state.cart.map(c => ({ id:c.id, name:c.name, temp:c.temp, shot:c.shot, shots:c.shots, light:c.light, price:c.price, qty:c.qty })),
+      total: this.cartTotal(), cash: this.state.cash, coupon: this.state.coupon
+    };
+    try {
+      const res = await this.API.placeOrder(payload);
+      if (res.status === 403){ this.setState({ submitting:false, stage:"closed" }); return; }
+      if (!res.ok) throw new Error("bad response");
+      const data = await res.json();
+      this.finishOrder(data.order);
+    } catch(e){
+      // (기존 동작 유지) 서버에 닿지 않으면 데모 주문으로 처리
+      this.demo = true;
+      this.demoNum++;
+      this.finishOrder(Object.assign({ id:"demo"+this.demoNum, number:this.demoNum, status:"pending", createdAt:Date.now() }, payload));
+    }
+  };
+  finishOrder(order){
+    this.setState({ lastOrder: order, submitting:false, stage:"done" });
+    if (this.doneTimer) clearTimeout(this.doneTimer);
+    this.doneTimer = setTimeout(() => this.resetToMenu(), this.R.DONE_RETURN_SEC * 1000);
+  }
+
+  /* ---------- render values ---------- */
+  renderVals(){
+    const R = this.R;
+    const s = this.state;
+    const stage = s.stage;
+    const section = R.MENU.find(m => m.cat === s.activeCat) || R.MENU[0];
+
+    const items = section.items.map(it => ({
+      name: it.name, en: it.en, prices: R.priceTags(it), thumbStyle: R.thumbStyle(it.id),
+      open: this.openDetail(Object.assign({}, it, { cat: section.cat }))
+    }));
+
+    let detail = null;
+    if (s.detail){
+      const it = R.itemById(s.detail.id);
+      const canShot = R.SHOT_CATS.includes(s.detail.cat);
+      const unit = R.priceOf(it, s.detail.temp || (it.hot ? "hot" : it.ice ? "ice" : null), (canShot && s.detail.shot) ? (s.detail.shots || 1) : 0);
+      detail = {
+        name: it.name, en: it.en,
+        heroStyle: { position: "absolute", left: "12%", top: "12%", width: "76%", height: "76%", backgroundImage: R.cssUrl(R.photoOf(it.id)), backgroundSize: "contain", backgroundPosition: "center", backgroundRepeat: "no-repeat", filter: "drop-shadow(8px 16px 24px rgba(0,0,0,.16))" },
+        hasTemp: !!(it.hot && it.ice), iceExtraText: (it.hot && it.ice && it.ice > it.hot) ? ("+" + R.won(it.ice - it.hot)) : " ", isHot: s.detail.temp === "hot", isIce: s.detail.temp === "ice",
+        canShot, shot: s.detail.shot, shots: s.detail.shots || 1, shotLabel: "샷 추가 +" + R.won(R.SHOT_PRICE), light: !!s.detail.light,
+        qty: s.detail.qty, unitText: R.won(unit),
+        addLabel: R.won(unit * s.detail.qty) + " 담기"
+      };
+    }
+
+    const cartRows = s.cart.map(c => ({
+      name: c.name, meta: [R.optOf(c), R.won(c.price)].filter(Boolean).join(" · "),
+      qty: c.qty, lineText: R.won(c.price * c.qty), thumbStyle: R.thumbStyle(c.id), onQty: this.setCartQty(c.key)
+    }));
+
+    const bellKeys = Array.from({ length: R.BELL_MAX }, (_, i) => i + 1).map(n => ({ label: String(n), selected: s.bellNo === String(n), onClick: this.pickBell(n) }));
+    const o = s.lastOrder || {};
+    const chip = R.chip;
+
+    return {
+      sBell: chip({ width: "100%", height: 64, padding: 0, fontSize: "var(--size-ui)" }),
+      sPay: chip({ flex: "1 1 160px", height: 56, padding: "0 22px" }),
+      sCopy: chip({ height: 48, padding: "0 18px" }),
+      sRefresh: chip({ minWidth: 168, height: 56 }),
+      sStep: { style: { width: 124, minWidth: 0, height: 44 } },
+      sIce: { style: { padding: "0 0 20px" } },
+      showMenu: stage === "menu", showDetail: stage === "menu" && !!s.detail, showCheckout: stage === "checkout",
+      showDone: stage === "done", showClosed: stage === "closed",
+      brandTap: this.brandTap, cartCount: this.cartCount(),
+      tabs: R.MENU.map(m => ({ label: m.cat, selected: m.cat === s.activeCat, idle: m.cat !== s.activeCat, onClick: this.pickCat(m.cat) })),
+      items, detail,
+      backToMenu: this.backToMenu, pickHot: this.pickHot, pickIce: this.pickIce, toggleShot: this.toggleShot, setShots: this.setShots, toggleLight: this.toggleLight,
+      setQty: this.setQty, addToCart: this.addToCart,
+      stop: this.stop, detailScrimClick: this.detailScrimClick,
+      menuShellStyle: s.portrait
+        ? { maxWidth: 1800, margin: "0 auto", padding: "clamp(20px,3vw,44px) clamp(16px,3vw,44px) 0", display: "flex", flexDirection: "column", gap: 24, minHeight: "100vh" }
+        : { maxWidth: 1800, margin: "0 auto", padding: "clamp(20px,3vw,44px) clamp(16px,3vw,44px) 60px", display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "clamp(20px,2.4vw,36px)" },
+      cartPanelStyle: s.portrait
+        ? { position: "sticky", bottom: 0, marginTop: "auto", width: "100%", background: "var(--surface-2)", borderRadius: "var(--radius-card) var(--radius-card) 0 0", boxShadow: "0 -4px 30px rgba(0,0,0,.12)", display: "flex", flexDirection: "column", zIndex: 8 }
+        : { flex: "1 1 330px", maxWidth: 420, minWidth: 0, position: "sticky", top: "clamp(20px,3vw,44px)", background: "var(--surface-2)", borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-raised)", overflow: "hidden", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - clamp(40px,6vw,88px))" },
+      cartListStyle: s.portrait
+        ? { display: "flex", gap: 12, overflowX: "auto", overflowY: "hidden", padding: "10px 26px 14px", alignItems: "stretch", scrollSnapType: "x proximity" }
+        : { flex: 1, overflowY: "auto", padding: "12px 26px 20px" },
+      cartRowStyle: s.portrait
+        ? { flex: "0 0 auto", width: 264, scrollSnapAlign: "start", display: "flex", alignItems: "center", gap: 12, padding: 12, background: "var(--white)", borderRadius: "var(--radius-nav)", boxShadow: "var(--shadow-raised)" }
+        : { display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderTop: "1px solid var(--stroke-hair)" },
+      cartFootStyle: s.portrait
+        ? { background: "var(--surface-3)", padding: "16px 26px 20px", display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }
+        : { background: "var(--surface-3)", padding: "24px 26px" },
+      cartCtaStyle: s.portrait ? { flex: "1 1 260px", minWidth: 260 } : { marginTop: 14 },
+      sSummary: s.portrait ? { style: { flex: "1 1 220px", minWidth: 200 } } : {},
+      cartListClass: s.portrait ? "hsb" : "nsb",
+      checkoutShellStyle: s.portrait
+        ? { display: "flex", flexDirection: "column", gap: "clamp(16px,2vw,28px)", maxWidth: 900, margin: "clamp(16px,2.4vw,32px) auto 0" }
+        : { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: "clamp(20px,2.6vw,40px)", maxWidth: 1400, margin: "clamp(16px,2.4vw,32px) auto 0", alignItems: "start" },
+      cartEmptyText: s.portrait ? "담은 메뉴가 없어요. 위에서 골라주세요." : "담은 메뉴가 없어요. 왼쪽에서 골라주세요.",
+      cartScrollHint: s.portrait && s.cart.length > 3,
+      cartRows, cartEmpty: s.cart.length === 0, cartCountText: this.cartCount() ? (this.cartCount() + "잔 담김") : "메뉴를 선택해주세요", totalText: R.won(this.cartTotal()), goCheckout: this.goCheckout,
+      backToCart: this.backToCart, bellKeys, cash: s.cash, coupon: s.coupon,
+      toggleCash: this.toggleCash, toggleCoupon: this.toggleCoupon,
+      qrStyle: { width: "min(240px,60vw)", aspectRatio: "1", margin: "0 auto", borderRadius: "var(--radius-chip)", backgroundColor: "var(--white)", backgroundImage: R.cssUrl(R.QR_IMG), backgroundSize: "contain", backgroundPosition: "center", backgroundRepeat: "no-repeat" },
+      sBack: { style: { minHeight: 48, padding: "6px 4px" } }, account: R.ACCOUNT, copyLabel: s.copyLabel, copyAccount: this.copyAccount,
+      submitLabel: s.submitting ? "접수 중..." : "송금 완료 · 주문 접수", submitOrder: this.submitOrder,
+      done: { bell: o.bell || o.name || "-", number: o.number, totalText: R.won(o.total) }, resetToMenu: this.resetToMenu,
+      checkOpen: this.checkOpen
+    };
+  }
+}
+</script>
+</body>
+</html>

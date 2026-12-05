@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/kiosk.html" },
+    { "source": "/counter", "destination": "/counter.html" },
+    { "source": "/sales", "destination": "/sales.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(fonts|vendor|assets)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+    }
+  ]
+}
