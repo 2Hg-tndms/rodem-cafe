@@ -1,0 +1,114 @@
+/* =========================================================
+ * 로뎀카페 공통 스타일 — kiosk.html / counter.html / sales.html
+ * 1) 글꼴(@font-face)  2) 디자인 토큰  3) 공통 규칙
+ * ========================================================= */
+
+/* ---------- 1) 글꼴 ----------
+ * 실제 화면에 쓰는 글자만 남긴 서브셋입니다. (tools/subset-fonts.py 로 다시 만들 수 있어요)
+ * display(제목·버튼): Rosarivo(영문) → Jua(한글)
+ * body(본문·숫자):    Open Sans(영문·숫자) → Gowun Dodum(한글)
+ */
+@font-face{font-family:"Rosarivo";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/Rosarivo.woff2") format("woff2");}
+@font-face{font-family:"Jua";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/Jua.woff2") format("woff2");}
+@font-face{font-family:"Open Sans";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/OpenSans-400.woff2") format("woff2");}
+@font-face{font-family:"Open Sans";font-style:normal;font-weight:600;font-display:swap;src:url("fonts/OpenSans-600.woff2") format("woff2");}
+@font-face{font-family:"Gowun Dodum";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/GowunDodum.woff2") format("woff2");}
+
+/* ---------- 2) 디자인 토큰 (Coffee House Kiosk 디자인 시스템) ---------- */
+
+/* Palette transcribed verbatim from Coffee House Kiosk.fig */
+:root{
+/* Ink */
+--ink:#000000;--ink-plum:#1C161E;--ink-80:rgba(0,0,0,0.8);--ink-50:rgba(0,0,0,0.5);--ink-40:rgba(0,0,0,0.4);--ink-30:rgba(0,0,0,0.3);--ink-20:rgba(0,0,0,0.2);--ink-10:rgba(0,0,0,0.1);
+/* Brand */
+--terracotta:#CD4126;--terracotta-80:rgba(205,65,38,0.8);--terracotta-50:rgba(205,65,38,0.5);
+--beige:#DAC6B6;--beige-50:rgba(218,198,182,0.5);
+--tan:#AC8F64;
+--coffee:#483431;--mocha:#665050;
+/* Neutral surfaces */
+--white:#FFFFFF;--surface-1:#F6F6F6;--surface-2:#F4F4F4;--surface-3:#E9E9E9;--surface-4:#DADADA;--surface-5:#C4C4C4;--surface-6:#F6F6F6;--mist-50:rgba(196,196,196,0.5);--fog-50:rgba(246,246,246,0.5);
+/* Semantic aliases */
+--kiosk-bg:var(--surface-1);--kiosk-bg-alt:var(--surface-2);
+--text-primary:var(--ink);--text-secondary:var(--ink-50);--text-muted:var(--ink-40);--text-label:var(--ink-40);--text-on-brand:var(--white);--text-nav:var(--coffee);--text-nav-inactive:var(--mocha);
+--surface-card:var(--white);--surface-selected:var(--beige);--surface-field:var(--surface-4);--surface-panel:var(--surface-2);--surface-panel-foot:var(--surface-3);--surface-scrim:var(--mist-50);
+--accent:var(--terracotta);--accent-soft:var(--terracotta-80);--accent-ghost:var(--terracotta-50);
+--stroke-hard:var(--ink);--stroke-plum:var(--ink-plum);--stroke-hair:var(--ink-10);--stroke-rule:var(--ink-20);--stroke-focus:var(--tan);
+--icon-primary:var(--coffee);--icon-muted:var(--ink-30);--icon-cup:var(--beige);
+}
+
+/* Type scale transcribed verbatim from Coffee House Kiosk.fig.
+   Rosarivo = display/UI serif. Open Sans = numerals + body. Roboto = meta/timestamps. */
+:root{
+--font-display:"Rosarivo",Georgia,serif;
+--font-body:"Open Sans",system-ui,sans-serif;
+--font-meta:"Roboto",system-ui,sans-serif;
+
+/* Rosarivo sizes present in the file */
+--display-hero:70px;--display-panel:40px;--title-card:30px;--size-search:25px;--size-ui:20px;--size-cup:15px;--size-label:14px;
+/* Open Sans sizes present in the file */
+--num-jumbo:60px;--num-price:30px;--num-price-sm:20px;--body-desc:14px;
+/* Roboto */
+--meta:15px;
+
+--lh-tight:100%; /* @kind other */
+--lh-body:1.45; /* @kind other */
+--lh-num:1.15; /* @kind other */
+}
+.ch-display-hero{font-family:var(--font-display);font-weight:400;font-size:var(--display-hero);line-height:var(--lh-body);color:var(--text-primary)}
+.ch-display-panel{font-family:var(--font-display);font-weight:400;font-size:var(--display-panel);line-height:var(--lh-tight);color:var(--text-primary)}
+.ch-title-card{font-family:var(--font-display);font-weight:400;font-size:var(--title-card);line-height:var(--lh-tight);color:var(--text-primary)}
+.ch-search{font-family:var(--font-display);font-weight:400;font-size:var(--size-search);line-height:var(--lh-tight);color:var(--text-secondary)}
+.ch-ui{font-family:var(--font-display);font-weight:400;font-size:var(--size-ui);line-height:var(--lh-tight)}
+.ch-cup-label{font-family:var(--font-display);font-weight:400;font-size:var(--size-cup);line-height:var(--lh-body)}
+.ch-label{font-family:var(--font-display);font-weight:400;font-size:var(--size-label);line-height:var(--lh-body);color:var(--text-label)}
+.ch-price{font-family:var(--font-body);font-weight:600;font-size:var(--num-price);line-height:var(--lh-num);color:var(--ink)}
+.ch-price-sm{font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);line-height:var(--lh-num);color:var(--ink)}
+.ch-body{font-family:var(--font-body);font-weight:400;font-size:var(--body-desc);line-height:var(--lh-body);color:var(--ink)}
+.ch-meta{font-family:var(--font-meta);font-weight:400;font-size:var(--meta);line-height:var(--lh-body);color:var(--text-secondary)}
+
+/* Radii, strokes and the neumorphic shadow pair, verbatim from the source file. */
+:root{
+--radius-chip:12px;--radius-nav:20px;--radius-card:30px;--radius-frame:50px;--radius-pill:50px;--radius-round:50%;
+--stroke-w:2px;--stroke-w-focus:5px;--stroke-w-hair:0.5px;--stroke-w-rule:0.75px;
+/* Every raised surface in the file carries this exact pair */
+--shadow-raised:-4px -4px 10px 0 rgba(246,246,246,0.5),4px 4px 30px 0 rgba(0,0,0,0.1);
+--shadow-outlined:inset 0 0 0 2px var(--ink),-4px -4px 10px 0 rgba(246,246,246,0.5),4px 4px 30px 0 rgba(0,0,0,0.1);
+--border-frame:inset 0 0 0 2px var(--ink);
+--ease:cubic-bezier(.25,.1,.25,1); /* @kind other */
+--dur:160ms; /* @kind other */
+}
+
+/* Spacing derived from the 1440x960 kiosk frames. The file is not on a 4/8px
+   grid — these are the measured recurring values. */
+:root{
+--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:30px;--space-8:40px;--space-9:50px;--space-10:59px;--space-11:75px;
+--kiosk-w:1440px;--kiosk-h:960px;
+--gutter-edge:40px;--rail-w:159px;--panel-w:479px;
+--tap-min:64px;
+}
+
+a{color:var(--terracotta);text-decoration:none}
+a:hover{color:var(--coffee)}
+
+
+/* ---------- 3) 공통 규칙 ---------- */
+/* 한글은 Jua / Gowun Dodum 으로 이어지도록 글꼴 묶음을 덮어씁니다. (Roboto 는 제거하고 meta 도 Open Sans 사용) */
+:root{
+--font-display:"Rosarivo","Jua",Georgia,serif;
+--font-body:"Open Sans","Gowun Dodum",system-ui,sans-serif;
+--font-meta:"Open Sans","Gowun Dodum",system-ui,sans-serif;
+}
+html,body{margin:0;padding:0;background:var(--surface-1);}
+body{-webkit-font-smoothing:antialiased;}
+*{box-sizing:border-box;}
+a{color:var(--terracotta);text-decoration:none;}
+a:hover{color:var(--coffee);}
+button{font:inherit;}
+input{font:inherit;}
+.nsb{scrollbar-width:none;}
+.nsb::-webkit-scrollbar{display:none;}
+.hsb{scrollbar-width:thin;scrollbar-color:var(--tan) transparent;}
+.hsb::-webkit-scrollbar{height:8px;}
+.hsb::-webkit-scrollbar-thumb{background:var(--tan);border-radius:4px;}
+.hsb::-webkit-scrollbar-track{background:transparent;}
+@keyframes drawerIn{from{transform:translateX(40px);opacity:.4;}to{transform:translateX(0);opacity:1;}}

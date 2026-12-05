@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로뎀카페 · 매출</title>
+<link rel="stylesheet" href="style.css">
+<script>window.__resources = {};</script>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="vendor/dc-runtime.js"></script>
+<script src="vendor/ds-components.js"></script>
+<script src="menu.js"></script>
+<script src="api.js"></script>
+</head>
+<body>
+<!--
+  로뎀카페 — 매출 화면 (비밀번호 → 주별 · 월별 · 원가 · 매출 기록 수정)
+  화면 구조는 아래 <x-dc> 템플릿, 동작은 맨 아래 class Component 에 있습니다.
+  템플릿의 sc-camel-on-click="..." 은 onClick 과 같은 뜻입니다(디자인 런타임 표기).
+-->
+<x-dc>
+<div style="min-height:100vh;background:var(--surface-1);color:var(--ink);font-family:var(--font-body);">
+
+<sc-if value="{{ showPw }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;display:grid;place-items:center;background:var(--surface-2);padding:40px 20px;">
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(28px,4vw,48px);width:min(100%,420px);text-align:center;">
+<div style="font-family:var(--font-display);font-size:var(--title-card);color:var(--ink);">{{ pwTitle }}</div>
+<input type="password" value="{{ pwVal }}" sc-camel-on-input="{{ setPw }}" sc-camel-on-key-down="{{ pwKeyDown }}" placeholder="비밀번호" style="width:100%;margin-top:20px;height:64px;border:none;border-radius:var(--radius-card);background:var(--surface-4);box-shadow:var(--shadow-raised);text-align:center;font-family:var(--font-body);font-size:var(--num-price-sm);color:var(--ink);padding:0 18px;">
+<div style="margin-top:16px;display:grid;place-items:center;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="확인" sc-camel-on-click="{{ pwSubmit }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showSales }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100vh;background:var(--surface-2);">
+<div style="position:sticky;top:0;z-index:12;background:var(--white);box-shadow:var(--shadow-raised);padding:clamp(16px,2vw,26px) clamp(16px,3vw,40px);">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+<div>
+<div style="font-family:var(--font-display);font-size:var(--title-card);color:var(--ink);">로뎀카페 · 매출</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:4px;">일요일 판매 기록</div>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="카운터 화면" sc-camel-on-click="{{ goCounter }}" dc-props="{{ sBar }}" hint-size="130px,52px"></x-import>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+<sc-for list="{{ salesTabs }}" as="t" hint-placeholder-count="3">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ t.label }}" selected="{{ t.selected }}" sc-camel-on-click="{{ t.onClick }}" dc-props="{{ sBar }}" hint-size="110px,52px"></x-import>
+</sc-for>
+</div>
+</div>
+
+<div style="padding:clamp(16px,2vw,28px) clamp(16px,3vw,40px) 80px;max-width:1100px;margin:0 auto;">
+<sc-for list="{{ salesRows }}" as="r" hint-placeholder-count="2">
+<div>
+<div sc-camel-on-click="{{ r.onClick }}" style="display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:20px 26px;margin-bottom:12px;cursor:pointer;">
+<span style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--ink);">{{ r.label }}</span>
+<span style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ r.amount }}</span>
+</div>
+<sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+<div style="margin:0 0 20px;">
+<div style="background:var(--beige);border-radius:var(--radius-card);padding:24px 26px;">
+<div style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);">TOTAL · 주문 {{ r.detail.countText }}건</div>
+<div style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price);color:var(--ink);margin-top:6px;">{{ r.detail.totalText }}</div>
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);margin-top:8px;">{{ r.detail.costText }}</div>
+</div>
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:24px 26px;margin-top:12px;">
+<sc-for list="{{ r.detail.cats }}" as="c" hint-placeholder-count="2">
+<div style="margin-bottom:18px;">
+<div style="display:flex;justify-content:space-between;gap:12px;font-family:var(--font-display);font-size:var(--size-ui);color:var(--coffee);padding-bottom:8px;border-bottom:1px solid var(--stroke-rule);">
+<span>{{ c.cat }}</span><span>{{ c.amountText }}</span>
+</div>
+<sc-for list="{{ c.rows }}" as="row" hint-placeholder-count="3">
+<div sc-camel-on-click="{{ row.onClick }}" style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--stroke-hair);font-family:var(--font-body);font-size:var(--body-desc);color:var(--ink);">
+<span>{{ row.label }}</span>
+<span style="display:flex;gap:18px;"><span style="color:var(--mocha);">{{ row.qty }}</span><span style="font-weight:600;min-width:80px;text-align:right;">{{ row.amount }}</span></span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ r.detail.showOrders }}" hint-placeholder-val="{{ false }}">
+<div>
+<div sc-camel-on-click="{{ r.detail.onToggleOrders }}" style="display:flex;justify-content:space-between;gap:12px;background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:18px 26px;margin-top:12px;cursor:pointer;font-family:var(--font-display);font-size:var(--size-ui);color:var(--ink);">
+<span>주문 내역 ({{ r.detail.ordersCount }}건)</span><span style="color:var(--mocha);">{{ r.detail.ordersToggleText }}</span>
+</div>
+<sc-if value="{{ r.detail.ordersOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px;">
+<sc-for list="{{ r.detail.orders }}" as="o" hint-placeholder-count="2">
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:20px;">
+<div style="display:flex;justify-content:space-between;gap:12px;">
+<span style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ o.numberText }}</span>
+<span style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);">{{ o.time }}</span>
+</div>
+<div style="margin-top:10px;">
+<sc-for list="{{ o.lines }}" as="l" hint-placeholder-count="2">
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--ink);line-height:1.7;">{{ l.text }}</div>
+</sc-for>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+<span style="font-family:var(--font-body);font-weight:600;font-size:var(--num-price-sm);color:var(--ink);">{{ o.totalText }}</span>
+<span style="display:flex;gap:8px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="수정" sc-camel-on-click="{{ o.onEdit }}" dc-props="{{ sAct }}" hint-size="80px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="삭제" sc-camel-on-click="{{ o.onDelete }}" dc-props="{{ sAct }}" hint-size="80px,48px"></x-import>
+</span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{ showCosts }}" hint-placeholder-val="{{ false }}">
+<div style="background:var(--white);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(20px,2.4vw,32px);">
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--mocha);">메뉴 한 잔당 재료비를 입력하면 매출에서 순이익이 자동 계산됩니다.</div>
+<sc-for list="{{ costGroups }}" as="g" hint-placeholder-count="3">
+<div style="margin-top:20px;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--coffee);padding-bottom:8px;border-bottom:1px solid var(--stroke-rule);">{{ g.cat }}</div>
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--stroke-hair);">
+<span style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--ink);">{{ i.name }}</span>
+<input value="{{ i.value }}" sc-camel-on-input="{{ i.onInput }}" inputmode="numeric" placeholder="0" style="width:110px;height:44px;border:none;border-radius:var(--radius-chip);background:var(--surface-4);text-align:right;padding:0 14px;font-family:var(--font-body);font-weight:600;font-size:var(--body-desc);color:var(--ink);">
+</div>
+</sc-for>
+</div>
+</sc-for>
+<div style="margin-top:22px;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ costSaveLabel }}" sc-camel-on-click="{{ saveCosts }}" width="100%" hint-size="100%,77px"></x-import>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ salesEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="text-align:center;padding:80px 20px;font-family:var(--font-display);font-size:var(--size-ui);color:var(--mocha);">아직 판매 기록이 없어요</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showEdit }}" hint-placeholder-val="{{ false }}">
+<div sc-camel-on-click="{{ closeEditScrim }}" style="position:fixed;inset:0;z-index:50;background:var(--surface-scrim);display:grid;place-items:center;padding:20px;">
+<div sc-camel-on-click="{{ stop }}" class="nsb" style="width:min(640px,100%);max-height:90vh;overflow-y:auto;background:var(--surface-2);border-radius:var(--radius-card);box-shadow:var(--shadow-raised);padding:clamp(20px,2.4vw,32px);">
+<div style="font-family:var(--font-display);font-size:var(--display-panel);color:var(--ink);">{{ edit.title }}</div>
+<div style="margin-top:14px;">
+<sc-for list="{{ edit.rows }}" as="r" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--stroke-hair);">
+<div style="flex:1;min-width:0;">
+<div style="font-family:var(--font-display);font-size:var(--size-ui);color:var(--ink);">{{ r.label }}</div>
+<div style="font-family:var(--font-meta);font-size:var(--meta);color:var(--mocha);">{{ r.lineText }}</div>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.QuantityStepper" value="{{ r.qty }}" min="{{ 0 }}" sc-camel-on-change="{{ r.onQty }}" dc-props="{{ sStep }}" hint-size="124px,44px"></x-import>
+</div>
+</sc-for>
+</div>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.SummaryRow" label="합계" value="{{ edit.totalText }}" emphasis="{{ true }}" hint-size="100%,48px"></x-import>
+<div style="margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.FieldLabel" hint-size="auto,22px">ADD ITEM</x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="연하게로 담기" selected="{{ edit.light }}" sc-camel-on-click="{{ toggleEditLight }}" dc-props="{{ sAct }}" hint-size="150px,48px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ edit.shotLabel }}" selected="{{ edit.shot }}" sc-camel-on-click="{{ toggleEditShot }}" dc-props="{{ sAct }}" hint-size="150px,44px"></x-import>
+</div>
+<div style="margin-top:12px;">
+<sc-for list="{{ edit.groups }}" as="g" hint-placeholder-count="3">
+<div style="margin-bottom:16px;">
+<div style="font-family:var(--font-display);font-size:var(--size-label);color:var(--mocha);">{{ g.cat }}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:8px;margin-top:8px;">
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+<div style="background:var(--white);border-radius:var(--radius-nav);box-shadow:var(--shadow-raised);padding:12px;">
+<div style="font-family:var(--font-body);font-size:var(--body-desc);color:var(--ink);text-align:center;min-height:36px;">{{ i.name }}</div>
+<div style="display:flex;gap:6px;margin-top:8px;">
+<sc-for list="{{ i.adds }}" as="a" hint-placeholder-count="2">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="{{ a.label }}" sc-camel-on-click="{{ a.onClick }}" dc-props="{{ sAdd }}" hint-size="64px,44px"></x-import>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;">
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.PlaceOrderButton" label="{{ edit.saveLabel }}" sc-camel-on-click="{{ saveEdit }}" width="100%" hint-size="100%,77px"></x-import>
+<x-import component-from-global-scope="CoffeeHouseKioskDesignSystem_427d86.OptionChip" label="취소" sc-camel-on-click="{{ closeEdit }}" dc-props="{{ sFull }}" hint-size="100%,56px"></x-import>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:960}}">
+class Component extends DCLogic {
+  R = window.RODEM;
+  API = window.RODEM_API;
+  KIND = "sales";
+
+  state = {
+    stage: "pw", pwVal: "",
+    salesData: null, salesView: "week", openDate: null, ordersExpanded: false, collapsed: {}, costs: {}, costSaveLabel: "원가 저장",
+    edit: null, editShot: false, editLight: false, editSaving: false
+  };
+  demo = false;
+
+  /* ---------- lifecycle ---------- */
+  componentDidMount(){
+    if (this.API.isAuthed(this.KIND)) this.enter();
+  }
+  enter(){
+    this.setState({ stage:"sales" });
+    this.loadSales();
+  }
+  goCounter = () => { location.href = "counter.html"; };
+
+  /* ---------- 매출 ---------- */
+  loadSales = async () => {
+    try {
+      const data = await this.API.getSales();
+      this.setState({ salesData: data, costs: Object.assign({}, data.costs || {}) });
+    } catch(e){
+      this.demo = true;
+      this.setState({ salesData: { dates:[], salesByDate:{}, costs:{} } });
+    }
+  };
+  setSalesView = (v) => () => this.setState({ salesView: v, openDate: null });
+  toggleDate = (key) => () => this.setState({ openDate: this.state.openDate === key ? null : key, ordersExpanded: false });
+  toggleOrders = () => this.setState({ ordersExpanded: !this.state.ordersExpanded });
+  toggleMenuGroup = (base) => () => {
+    const c = Object.assign({}, this.state.collapsed);
+    if (c[base]) delete c[base]; else c[base] = true;
+    this.setState({ collapsed: c });
+  };
+  setCost = (name) => (e) => {
+    const v = e.target.value.replace(/[^0-9]/g,"");
+    const costs = Object.assign({}, this.state.costs);
+    if (v === "") delete costs[name]; else costs[name] = Number(v);
+    this.setState({ costs });
+  };
+  saveCosts = async () => {
+    this.setState({ costSaveLabel:"저장 중..." });
+    try {
+      await this.API.saveCosts(this.state.costs);
+      this.setState({ costSaveLabel:"저장됨" });
+    } catch(e){ this.setState({ costSaveLabel:"저장 실패" }); }
+    setTimeout(() => this.setState({ costSaveLabel:"원가 저장" }), 1500);
+  };
+  deleteSale = (rec, date) => async () => {
+    if (!confirm(rec.number + "번 주문을 매출에서 삭제할까요? 되돌릴 수 없어요.")) return;
+    try {
+      await this.API.deleteSale(date, rec.id);
+    } catch(e){}
+    this.loadSales();
+  };
+  aggregate(records){
+    const R = this.R;
+    const byMenu = {}; let total = 0, count = 0;
+    records.forEach(r => {
+      total += (r.total || 0); count += 1;
+      (r.items || []).forEach(it => {
+        const qty = it.qty || 1, price = it.price || 0;
+        const label = R.labelOf(it);
+        if (!byMenu[label]) byMenu[label] = { qty:0, amount:0, baseName: it.name, label };
+        byMenu[label].qty += qty; byMenu[label].amount += price * qty;
+      });
+    });
+    return { byMenu, total, count };
+  }
+  salesDetail(records, date, showOrders){
+    const R = this.R;
+    const agg = this.aggregate(records);
+    const cats = {};
+    Object.keys(agg.byMenu).forEach(k => {
+      const e = agg.byMenu[k];
+      const cat = R.NAME_TO_CAT[e.baseName] || "기타";
+      if (!cats[cat]) cats[cat] = { items:[], qty:0, amount:0 };
+      cats[cat].items.push(e); cats[cat].qty += e.qty; cats[cat].amount += e.amount;
+    });
+    let totalCost = 0, hasCost = false;
+    Object.keys(agg.byMenu).forEach(k => {
+      const e = agg.byMenu[k];
+      const c = this.state.costs[e.baseName];
+      if (c != null && c !== ""){ totalCost += Number(c) * e.qty; hasCost = true; }
+    });
+    const catBlocks = R.MENU.map(s => s.cat).filter(c => cats[c]).map(cat => {
+      const group = {};
+      const order = [];
+      cats[cat].items.forEach(m => { if (!group[m.baseName]){ group[m.baseName] = []; order.push(m.baseName); } group[m.baseName].push(m); });
+      const rows = [];
+      order.forEach(base => {
+        const vs = group[base];
+        if (vs.length <= 1){
+          rows.push({ label: vs[0].label, qty: vs[0].qty, amount: R.fmt(vs[0].amount) });
+        } else {
+          const collapsed = !!this.state.collapsed[base];
+          rows.push({ label: (collapsed ? "▶ " : "▼ ") + base, qty: vs.reduce((s,v)=>s+v.qty,0), amount: R.fmt(vs.reduce((s,v)=>s+v.amount,0)), onClick: this.toggleMenuGroup(base) });
+          if (!collapsed) vs.forEach(m => rows.push({ label: "· " + m.label, qty: m.qty, amount: R.fmt(m.amount) }));
+        }
+      });
+      rows.push({ label: cat + " 소계", qty: cats[cat].qty, amount: R.fmt(cats[cat].amount) });
+      return { cat, amountText: R.won(cats[cat].amount), rows };
+    });
+    const orders = records.slice().sort((a,b) => (a.completedAt||a.createdAt||0) - (b.completedAt||b.createdAt||0)).map(o => ({
+      numberText: o.number + "번",
+      time: R.timeStr(o.completedAt || o.createdAt),
+      lines: (o.items || []).map(it => ({ text: R.lineText(it) })),
+      totalText: R.won(o.total),
+      onEdit: () => this.openEdit(o, date),
+      onDelete: this.deleteSale(o, date)
+    }));
+    return {
+      totalText: R.won(agg.total), countText: String(agg.count),
+      costText: hasCost ? ("원가 " + R.won(totalCost) + " · 순이익 약 " + R.won(agg.total - totalCost)) : "원가를 입력하면 순이익이 계산됩니다",
+      cats: catBlocks, showOrders: !!showOrders, ordersOpen: this.state.ordersExpanded,
+      ordersCount: String(orders.length), ordersToggleText: this.state.ordersExpanded ? "접기" : "펼치기",
+      onToggleOrders: this.toggleOrders, orders
+    };
+  }
+
+  /* ---------- 주문 수정 창 ---------- */
+  openEdit(order, date){
+    this.setState({ edit: { date: date || order.saleDate || null, order: JSON.parse(JSON.stringify(order)) }, editShot:false, editLight:false, editSaving:false });
+  }
+  closeEdit = () => this.setState({ edit:null });
+  closeEditScrim = (e) => { if (e.target === e.currentTarget) this.setState({ edit:null }); };
+  stop = (e) => e.stopPropagation();
+  toggleEditShot = () => this.setState({ editShot: !this.state.editShot });
+  toggleEditLight = () => this.setState({ editLight: !this.state.editLight });
+  editQty = (idx) => (v) => {
+    const edit = JSON.parse(JSON.stringify(this.state.edit));
+    if (v <= 0) edit.order.items.splice(idx, 1);
+    else edit.order.items[idx].qty = v;
+    this.setState({ edit });
+  };
+  editAdd = (id, temp) => () => {
+    const edit = JSON.parse(JSON.stringify(this.state.edit));
+    this.R.addItemTo(edit.order.items, id, temp, this.state.editShot, this.state.editLight);
+    this.setState({ edit });
+  };
+  editVals(){
+    const R = this.R, s = this.state;
+    if (!s.edit) return null;
+    const its = s.edit.order.items || [];
+    return {
+      title: s.edit.order.number + "번 주문 수정",
+      rows: its.map((it, i) => ({ label: R.labelOf(it), lineText: R.won((it.price||0) * (it.qty||1)), qty: it.qty || 1, onQty: this.editQty(i) })),
+      totalText: R.won(R.orderTotal(its)),
+      shot: s.editShot, shotLabel: "샷 추가로 담기", light: s.editLight,
+      saveLabel: s.editSaving ? "저장 중..." : "저장",
+      groups: R.editGroups(this.editAdd)
+    };
+  }
+
+  /* ---------- 비밀번호 ---------- */
+  setPw = (e) => this.setState({ pwVal: e.target.value });
+  pwKeyDown = (e) => { if (e.key === "Enter") this.pwSubmit(); };
+  pwSubmit = () => {
+    if (!this.API.login(this.KIND, this.state.pwVal)){ alert("비밀번호가 틀렸어요"); return; }
+    this.setState({ pwVal:"" });
+    this.enter();
+  };
+  saveEdit = async () => {
+    const edit = this.state.edit;
+    const items = edit.order.items || [];
+    if (!items.length){ alert("메뉴가 최소 1개는 있어야 해요. 주문을 없애려면 삭제 버튼을 사용하세요."); return; }
+    const total = this.R.orderTotal(items);
+    this.setState({ editSaving:true });
+    try {
+      await this.API.updateSale(edit.date, edit.order.id, items, total);
+      this.setState({ edit:null, editSaving:false });
+      this.loadSales();
+    } catch(e){
+      this.setState({ edit:null, editSaving:false });
+    }
+  };
+
+  /* ---------- render values ---------- */
+  renderVals(){
+    const R = this.R;
+    const s = this.state;
+    let salesRows = [], salesEmpty = false, costGroups = [];
+    if (s.stage === "sales" && s.salesData){
+      if (s.salesView === "week"){
+        const dates = (s.salesData.dates || []).slice().sort().reverse();
+        salesEmpty = dates.length === 0;
+        salesRows = dates.map(d => {
+          const recs = (s.salesData.salesByDate || {})[d] || [];
+          const open = s.openDate === d;
+          return { label: R.fmtDate(d), amount: R.won(this.aggregate(recs).total), open, onClick: this.toggleDate(d), detail: open ? this.salesDetail(recs, d, true) : null };
+        });
+      } else if (s.salesView === "month"){
+        const months = {};
+        (s.salesData.dates || []).forEach(d => { const m = d.slice(0,7); (months[m] = months[m] || []).push(d); });
+        const keys = Object.keys(months).sort().reverse();
+        salesEmpty = keys.length === 0;
+        salesRows = keys.map(m => {
+          const recs = [];
+          months[m].forEach(d => ((s.salesData.salesByDate || {})[d] || []).forEach(r => recs.push(r)));
+          const open = s.openDate === "M" + m;
+          const p = m.split("-");
+          return { label: p[0] + "년 " + Number(p[1]) + "월", amount: R.won(this.aggregate(recs).total), open, onClick: this.toggleDate("M" + m), detail: open ? this.salesDetail(recs, null, false) : null };
+        });
+      } else {
+        costGroups = R.MENU.map(sec => ({ cat: sec.cat, items: sec.items.map(it => ({ name: it.name, value: s.costs[it.name] != null ? String(s.costs[it.name]) : "", onInput: this.setCost(it.name) })) }));
+      }
+    }
+    const edit = this.editVals();
+    const chip = R.chip;
+
+    return {
+      sBar: chip({ height: 52, padding: "0 20px" }),
+      sAct: chip({ height: 48, padding: "0 16px" }),
+      sAdd: chip({ flex: "1 1 0", height: 46, padding: "0 6px" }),
+      sFull: chip({ width: "100%", flex: "0 0 auto", height: 56 }),
+      sStep: { style: { width: 124, minWidth: 0, height: 44 } },
+      showSales: s.stage === "sales", showPw: s.stage === "pw",
+      pwTitle: "매출 비밀번호", pwVal: s.pwVal,
+      setPw: this.setPw, pwKeyDown: this.pwKeyDown, pwSubmit: this.pwSubmit,
+      goCounter: this.goCounter,
+      salesTabs: [["week","주별"],["month","월별"],["cost","원가"]].map(t => ({ label: t[1], selected: s.salesView === t[0], onClick: this.setSalesView(t[0]) })),
+      salesRows, salesEmpty, showCosts: s.stage === "sales" && s.salesView === "cost", costGroups,
+      costSaveLabel: s.costSaveLabel, saveCosts: this.saveCosts,
+      showEdit: !!s.edit, edit, closeEdit: this.closeEdit, closeEditScrim: this.closeEditScrim, stop: this.stop,
+      toggleEditShot: this.toggleEditShot, toggleEditLight: this.toggleEditLight, saveEdit: this.saveEdit
+    };
+  }
+}
+</script>
+</body>
+</html>
